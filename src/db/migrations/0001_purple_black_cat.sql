@@ -1,0 +1,1 @@
+CREATE INDEX "server_activity_server_time_idx" ON "server_activity" USING btree ("server_id","occurred_at");

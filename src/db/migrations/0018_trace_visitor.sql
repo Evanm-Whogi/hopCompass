@@ -1,0 +1,2 @@
+ALTER TABLE "atlas_measurements" ADD COLUMN "visitor_hash" text;--> statement-breakpoint
+CREATE INDEX "atlas_measurements_visitor_idx" ON "atlas_measurements" USING btree ("visitor_hash","requested_at");

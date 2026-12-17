@@ -1,0 +1,1 @@
+ALTER TABLE "recent_searches" ADD COLUMN "search_count" integer DEFAULT 1 NOT NULL;

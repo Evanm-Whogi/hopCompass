@@ -1,0 +1,72 @@
+# Every value comes from .env (Compose reads it for ${...}); see .env.example. Only service names and container-internal ports live here.
+x-app: &app
+  init: true # forwards SIGTERM so `docker stop` doesn't wait out the timeout
+  image: ${COMPOSE_PROJECT_NAME:?set in .env}:local
+  env_file:
+    - .env
+  environment:
+    # Containers reach Postgres by service name, not the host port in .env's DATABASE_URL.
+    DATABASE_URL: postgres://${POSTGRES_USER:?set in .env}:${POSTGRES_PASSWORD:?set in .env}@db:5432/${POSTGRES_DB:?set in .env}
+
+services:
+  nextjs:
+    <<: *app
+    restart: unless-stopped
+    build:
+      context: .
+    container_name: ${COMPOSE_PROJECT_NAME}
+    ports:
+      - "${APP_PORT:?set in .env}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt', { signal: AbortSignal.timeout(3000) }).then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Applies pending migrations once per `up`, before the app starts.
+  migrate:
+    <<: *app
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    command: ["node", "src/lib/scheduler.mjs"]
+    restart: unless-stopped
+    environment:
+      SCHEDULER_BASE_URL: http://nextjs:3000
+    depends_on:
+      nextjs:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    restart: always
+    # Only the Postgres settings, not the whole .env: the db container needs none of the app's secrets.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${DB_PORT:?set in .env}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    # IPv6 so the monitor can test servers over IPv6; Docker gives it a private range and NATs it out via the container IPv6 address.
+    enable_ipv6: true

@@ -1,0 +1,1 @@
+ALTER TABLE "server_page_views" ADD COLUMN "view_count" integer DEFAULT 0 NOT NULL;

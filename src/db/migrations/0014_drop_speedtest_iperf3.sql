@@ -1,0 +1,1 @@
+ALTER TABLE "speedtest_servers" DROP COLUMN "iperf3";
