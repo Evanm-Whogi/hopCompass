@@ -11,7 +11,7 @@ export default function ViewCount({ serverId }: { serverId: number }) {
     if (request.current?.id !== serverId) {
       request.current = {
         id: serverId,
-        result: fetch(`/api/speedtest/page-view/${serverId}`, { method: "POST" })
+        result: fetch(`/api/speedtest/page-view/${serverId}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
           .then((response) => (response.ok ? response.json() : Promise.reject()))
           .then(({ viewCount }) => viewCount),
       };
